@@ -1108,11 +1108,31 @@
 			var moveY = e.clientY - lastY;
 			if ( idle > FLICK_PAUSE_MS ) {
 				velocityX = velocityY = 0;
-			} else if ( Math.abs( moveX ) > RELEASE_SLOP || Math.abs( moveY ) > RELEASE_SLOP ) {
-				velocityX = moveX / Math.max( 1, idle );
-				velocityY = moveY / Math.max( 1, idle );
+			} else {
+				velocityX = releaseVelocity( moveX, idle, velocityX );
+				velocityY = releaseVelocity( moveY, idle, velocityY );
 			}
 			endDrag( e.clientX - startX, e.clientY - startY );
+		}
+
+		/**
+		 * Reconcile one axis independently so perpendicular release noise does
+		 * not erase an existing flick. A short release movement can continue
+		 * a flick, but must not convert a slow drag into one.
+		 *
+		 * @param {number} movement         Offset since the last pointermove.
+		 * @param {number} idle             Milliseconds since the last pointermove.
+		 * @param {number} previousVelocity Last velocity along this axis.
+		 * @return {number} Release velocity along this axis.
+		 */
+		function releaseVelocity( movement, idle, previousVelocity ) {
+			if ( Math.abs( movement ) <= RELEASE_SLOP ) {
+				return previousVelocity;
+			}
+			if ( Math.abs( movement ) < MIN_FLICK_DISTANCE && Math.sign( movement ) * previousVelocity < COMMIT_VELOCITY ) {
+				return 0;
+			}
+			return movement / Math.max( 1, idle );
 		}
 
 		/**

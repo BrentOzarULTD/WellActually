@@ -67,6 +67,10 @@ const cases = [
 	['left flick with release noise', [move(10, -90), up(18, -91)], ['disagree']],
 	['upward flick with release noise', [move(10, 0, -90), up(18, 0, -91)], ['unsure']],
 	['slow release with delayed event processing', [['pointermove', 500, 40, 0, 600], ['pointerup', 550, 46, 0, 601]], []],
+	['horizontal flick with perpendicular release movement', [move(10, 90), up(18, 90, 6)], ['agree']],
+	['upward flick with perpendicular release movement', [move(10, 0, -90), up(18, 6, -90)], ['unsure']],
+	['slow drag with small fast release movement', [move(500, 50), up(505, 56)], []],
+	['slow drag ending with a meaningful flick', [move(500, 50), up(505, 90)], ['agree']],
 ];
 
 for (const [name, events, expected] of cases) {
