@@ -34,10 +34,10 @@ function swipe(events) {
 	});
 	window.wellactuallyAttachGestures(card, answer => answers.push(answer));
 
-	listeners.get('pointerdown')({ pointerId: 1, button: 0, clientX: 0, clientY: 0 });
-	for (const [type, time, x, y] of events) {
-		now = time;
-		listeners.get(type)({ pointerId: 1, clientX: x, clientY: y });
+	listeners.get('pointerdown')({ pointerId: 1, button: 0, clientX: 0, clientY: 0, timeStamp: 0 });
+	for (const [type, time, x, y, dispatchTime = time] of events) {
+		now = dispatchTime;
+		listeners.get(type)({ pointerId: 1, clientX: x, clientY: y, timeStamp: time });
 	}
 	return answers;
 }
@@ -66,6 +66,7 @@ const cases = [
 	['downward drag past distance threshold', [move(500, 0, 150), up(1500, 0, 150)], []],
 	['left flick with release noise', [move(10, -90), up(18, -91)], ['disagree']],
 	['upward flick with release noise', [move(10, 0, -90), up(18, 0, -91)], ['unsure']],
+	['slow release with delayed event processing', [['pointermove', 500, 40, 0, 600], ['pointerup', 550, 46, 0, 601]], []],
 ];
 
 for (const [name, events, expected] of cases) {

@@ -1017,7 +1017,7 @@
 			dragging = true;
 			startX = lastX = e.clientX;
 			startY = lastY = e.clientY;
-			lastT = performance.now();
+			lastT = e.timeStamp;
 			velocityX = 0;
 			velocityY = 0;
 
@@ -1037,7 +1037,7 @@
 				return;
 			}
 
-			var now = performance.now();
+			var now = e.timeStamp;
 			var dt = Math.max( 1, now - lastT );
 
 			var dx = e.clientX - startX;
@@ -1103,7 +1103,7 @@
 			}
 			// The last pointermove may be stale: account for a pause, or for movement
 			// that only shows up in the release itself.
-			var idle = performance.now() - lastT;
+			var idle = e.timeStamp - lastT;
 			var moveX = e.clientX - lastX;
 			var moveY = e.clientY - lastY;
 			if ( idle > FLICK_PAUSE_MS ) {
