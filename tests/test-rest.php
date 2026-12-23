@@ -286,6 +286,70 @@ class Test_WellActually_Rest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Excerpts are needed only for answers that display the reveal overlay.
+	 *
+	 * @return array
+	 */
+	public function swipe_excerpt_provider() {
+		return array(
+			'correct true'  => array( 'true', 'agree', false ),
+			'correct false' => array( 'false', 'disagree', false ),
+			'wrong answer'  => array( 'true', 'disagree', true ),
+			'unsure'        => array( 'false', 'unsure', true ),
+			'debatable'     => array( 'debatable', 'agree', true ),
+		);
+	}
+
+	/**
+	 * Build the excerpt only when show_post is true, retaining the response key.
+	 *
+	 * @dataProvider swipe_excerpt_provider
+	 * @param string $verdict   Stored verdict.
+	 * @param string $answer    Submitted answer.
+	 * @param bool   $show_post Whether the reveal overlay opens.
+	 */
+	public function test_swipe_builds_excerpt_only_for_reveal( $verdict, $answer, $show_post ) {
+		$post_id = self::factory()->post->create(
+			array(
+				'post_content' => 'An <strong>excerpt</strong> with &amp; entity.',
+				'post_excerpt' => '',
+			)
+		);
+		WellActually_Meta::apply_meta( $post_id, 'Statement', $verdict );
+
+		$calls  = 0;
+		$filter = static function ( $excerpt ) use ( &$calls ) {
+			++$calls;
+			return $excerpt;
+		};
+		add_filter( 'get_the_excerpt', $filter );
+		try {
+			$request = new WP_REST_Request( 'POST', '/wellactually/v1/swipe' );
+			$request->set_body_params(
+				array(
+					'post_id' => $post_id,
+					'answer'  => $answer,
+				)
+			);
+			$response = rest_do_request( $request );
+		} finally {
+			remove_filter( 'get_the_excerpt', $filter );
+		}
+
+		$data = $response->get_data();
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( $show_post, $data['show_post'] );
+		$this->assertArrayHasKey( 'excerpt', $data );
+		if ( $show_post ) {
+			$this->assertGreaterThanOrEqual( 1, $calls );
+			$this->assertSame( 'An excerpt with & entity.', $data['excerpt'] );
+		} else {
+			$this->assertSame( 0, $calls );
+			$this->assertSame( '', $data['excerpt'] );
+		}
+	}
+
+	/**
 	 * Quick Edit writes post data, so it must refuse anonymous callers.
 	 */
 	public function test_quick_edit_requires_permission() {
