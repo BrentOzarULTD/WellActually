@@ -108,6 +108,54 @@ class Test_WellActually_Rest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Prime metadata for all returned cards in a single read on a cold cache.
+	 */
+	public function test_deck_primes_card_metadata_in_one_query() {
+		$ids = array();
+		for ( $i = 0; $i < 5; ++$i ) {
+			$ids[] = $this->make_card();
+		}
+		wp_cache_flush();
+
+		global $wpdb;
+		$reads   = array();
+		$pattern = '/^SELECT post_id, meta_key, meta_value FROM ' . preg_quote( $wpdb->postmeta, '/' ) . ' WHERE post_id IN \(([^)]+)\)/i';
+		$filter  = static function ( $sql ) use ( &$reads, $pattern ) {
+			// Match only WordPress's meta-cache SELECT, not eligibility queries
+			// which join postmeta to decide which cards belong in the deck.
+			if ( preg_match( $pattern, $sql, $matches ) ) {
+				$reads[] = array_map( 'intval', explode( ',', $matches[1] ) );
+			}
+			return $sql;
+		};
+		add_filter( 'query', $filter );
+		try {
+			$response = rest_do_request( new WP_REST_Request( 'GET', '/wellactually/v1/deck' ) );
+		} finally {
+			remove_filter( 'query', $filter );
+		}
+
+		$this->assertSame( 200, $response->get_status() );
+		$returned = wp_list_pluck( $response->get_data()['cards'], 'id' );
+		sort( $ids );
+		sort( $returned );
+		$this->assertSame( $ids, $returned );
+		$this->assertCount( 1, $reads );
+		sort( $reads[0] );
+		$this->assertSame( $returned, $reads[0] );
+	}
+
+	/**
+	 * Meta priming must also be safe with no eligible cards.
+	 */
+	public function test_empty_deck_returns_empty_list() {
+		$response = rest_do_request( new WP_REST_Request( 'GET', '/wellactually/v1/deck' ) );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( array(), $response->get_data()['cards'] );
+		$this->assertSame( 0, $response->get_data()['total'] );
+	}
+
+	/**
 	 * The deck must never disclose the verdict — that is the answer the
 	 * player is about to guess.
 	 */

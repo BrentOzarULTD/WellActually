@@ -258,6 +258,9 @@ class WellActually_Rest {
 		$query = new WP_Query( $args );
 		$ids   = $query->posts;
 
+		// 'fields' => 'ids' skips WP_Query's own meta priming.
+		update_meta_cache( 'post', $ids );
+
 		// One lookup for the whole batch (see WellActually_Stats::get_many()).
 		$stats = WellActually_Stats::get_many( $ids );
 
