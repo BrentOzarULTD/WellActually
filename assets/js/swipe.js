@@ -159,7 +159,8 @@
 	function apiFetch( path, opts, query ) {
 		opts = opts || {};
 		var headers = opts.headers || {};
-		headers[ 'X-WP-Nonce' ] = config.nonce;
+		// No X-WP-Nonce: /deck and /swipe are public, and WordPress rejects an
+		// expired nonce with a 403 where it accepts none at all.
 		if ( opts.body ) {
 			headers[ 'Content-Type' ] = 'application/json';
 		}
