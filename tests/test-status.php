@@ -62,7 +62,12 @@ class Test_WellActually_Status extends WP_UnitTestCase {
 			$ids[ $verdict ] = $post_id;
 		}
 		// Duplicate meta rows must not cause duplicate posts or inflate pagination.
+		// When they disagree, sort on the same first value that the column displays.
 		add_post_meta( $ids['false'], WellActually_Meta::VERDICT_KEY, 'false' );
+		add_post_meta( $ids['false'], WellActually_Meta::VERDICT_KEY, 'debatable' );
+		add_post_meta( $ids['true'], WellActually_Meta::VERDICT_KEY, 'false' );
+		$this->assertSame( 'false', get_post_meta( $ids['false'], WellActually_Meta::VERDICT_KEY, true ) );
+		$this->assertSame( 'true', get_post_meta( $ids['true'], WellActually_Meta::VERDICT_KEY, true ) );
 
 		global $wp_the_query, $wp_query;
 		$old_main   = $wp_the_query;
@@ -98,6 +103,10 @@ class Test_WellActually_Status extends WP_UnitTestCase {
 			$this->assertSame( count( $expected_ids ), $wp_query->found_posts );
 			if ( 'date' === $orderby ) {
 				$this->assertStringNotContainsString( 'wa_v', $wp_query->request );
+			} else {
+				// The optimizer may happen to return the first row when grouping
+				// duplicates; the query itself must select it deterministically.
+				$this->assertStringContainsString( 'MIN(meta_id)', $wp_query->request );
 			}
 		} finally {
 			$wp_the_query = $old_main;

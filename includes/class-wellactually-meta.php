@@ -458,8 +458,20 @@ class WellActually_Meta {
 			return $clauses;
 		}
 		global $wpdb;
-		$order              = 'ASC' === strtoupper( (string) $query->get( 'order' ) ) ? 'ASC' : 'DESC';
-		$clauses['join']   .= $wpdb->prepare( " LEFT JOIN {$wpdb->postmeta} wa_v ON wa_v.post_id = {$wpdb->posts}.ID AND wa_v.meta_key = %s", self::VERDICT_KEY );
+		$order = 'ASC' === strtoupper( (string) $query->get( 'order' ) ) ? 'ASC' : 'DESC';
+
+		// Match get_post_meta( ..., true ): the lowest meta_id wins if duplicate
+		// verdict rows disagree, so the displayed verdict determines the order.
+		$clauses['join']   .= $wpdb->prepare(
+			" LEFT JOIN (
+				SELECT post_id, MIN(meta_id) AS meta_id
+				FROM {$wpdb->postmeta}
+				WHERE meta_key = %s
+				GROUP BY post_id
+			) wa_v_first ON wa_v_first.post_id = {$wpdb->posts}.ID
+			LEFT JOIN {$wpdb->postmeta} wa_v ON wa_v.meta_id = wa_v_first.meta_id",
+			self::VERDICT_KEY
+		);
 		$clauses['orderby'] = "wa_v.meta_value {$order}, {$wpdb->posts}.post_date DESC";
 
 		// A post with two verdict rows must still be listed once.
