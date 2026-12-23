@@ -16,6 +16,17 @@
 class Test_WellActually_Status extends WP_UnitTestCase {
 
 	/**
+	 * Saving a statement must retain literal backslashes and quotes.
+	 */
+	public function test_apply_meta_preserves_backslashes() {
+		$post_id   = self::factory()->post->create();
+		$statement = 'Use CONTOSO\\sqlsvc, don\'t use "sa"';
+
+		$this->assertSame( 'configured', WellActually_Meta::apply_meta( $post_id, $statement, 'true' ) );
+		$this->assertSame( $statement, get_post_meta( $post_id, WellActually_Meta::STATEMENT_KEY, true ) );
+	}
+
+	/**
 	 * Views sorting is only valid while a stats provider is available.
 	 */
 	public function test_views_sort_requires_a_stats_provider() {

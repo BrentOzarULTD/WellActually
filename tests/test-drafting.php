@@ -39,6 +39,37 @@ class Test_WellActually_Drafting extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A provider's technical statement must survive storage without losing slashes.
+	 */
+	public function test_store_result_preserves_backslashes() {
+		$post_id   = self::factory()->post->create();
+		$statement = 'Use CONTOSO\\sqlsvc, don\'t use "sa"';
+		$method    = $this->private_method( 'WellActually_AI', 'store_result' );
+		$method->invoke(
+			null,
+			$post_id,
+			array(
+				'statement' => $statement,
+				'verdict'   => 'true',
+			)
+		);
+
+		$this->assertSame( $statement, get_post_meta( $post_id, WellActually_Meta::AI_STATEMENT_KEY, true ) );
+	}
+
+	/**
+	 * Error messages may also contain paths and quotes.
+	 */
+	public function test_store_error_preserves_backslashes() {
+		$post_id = self::factory()->post->create();
+		$message = 'Couldn\'t open "\\\\server\\share"';
+		$method  = $this->private_method( 'WellActually_AI', 'store_error' );
+		$method->invoke( null, $post_id, $message );
+
+		$this->assertSame( $message, get_post_meta( $post_id, WellActually_Meta::AI_ERROR_KEY, true ) );
+	}
+
+	/**
 	 * A provider saying "slow down" must be told apart from a problem with
 	 * the post, because the two are handled in opposite ways: one stops the
 	 * whole run, the other is recorded against that post and moves on.

@@ -898,7 +898,7 @@ class WellActually_AI {
 			return self::store_error( $post_id, __( 'The AI returned an incomplete draft.', 'well-actually' ) );
 		}
 
-		update_post_meta( $post_id, WellActually_Meta::AI_STATEMENT_KEY, $statement );
+		update_post_meta( $post_id, WellActually_Meta::AI_STATEMENT_KEY, wp_slash( $statement ) );
 		update_post_meta( $post_id, WellActually_Meta::AI_VERDICT_KEY, $verdict );
 		update_post_meta( $post_id, WellActually_Meta::AI_STATUS_KEY, self::STATUS_READY );
 		delete_post_meta( $post_id, WellActually_Meta::AI_ERROR_KEY );
@@ -925,7 +925,7 @@ class WellActually_AI {
 	private static function store_error( $post_id, $message ) {
 		$message = sanitize_text_field( $message );
 		update_post_meta( $post_id, WellActually_Meta::AI_STATUS_KEY, self::STATUS_ERROR );
-		update_post_meta( $post_id, WellActually_Meta::AI_ERROR_KEY, $message );
+		update_post_meta( $post_id, WellActually_Meta::AI_ERROR_KEY, wp_slash( $message ) );
 		update_post_meta( $post_id, WellActually_Meta::AI_ERROR_TIME_KEY, time() );
 		WellActually_Meta::recompute_status( $post_id, array( 'ai_status' => self::STATUS_ERROR ) );
 
