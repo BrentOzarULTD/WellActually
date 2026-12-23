@@ -966,6 +966,9 @@
 
 	var COMMIT_DISTANCE_RATIO = 0.35; // Fraction of viewport dimension to auto-commit.
 	var COMMIT_VELOCITY = 0.6; // px/ms flick velocity to auto-commit even under threshold.
+	var MIN_FLICK_DISTANCE = 30; // px of travel before a fast release counts as a flick.
+	var FLICK_PAUSE_MS = 100; // Holding still this long before release is not a flick.
+	var RELEASE_SLOP = 5; // px between the last move and the release that is only noise.
 	var MAX_ROTATION_DEG = 12;
 	var FLY_OFF_MS = 220;
 	var SPRING_BACK_MS = 200;
@@ -1098,6 +1101,17 @@
 			if ( e.pointerId !== activePointerId ) {
 				return;
 			}
+			// The last pointermove may be stale: account for a pause, or for movement
+			// that only shows up in the release itself.
+			var idle = performance.now() - lastT;
+			var moveX = e.clientX - lastX;
+			var moveY = e.clientY - lastY;
+			if ( idle > FLICK_PAUSE_MS ) {
+				velocityX = velocityY = 0;
+			} else if ( Math.abs( moveX ) > RELEASE_SLOP || Math.abs( moveY ) > RELEASE_SLOP ) {
+				velocityX = moveX / Math.max( 1, idle );
+				velocityY = moveY / Math.max( 1, idle );
+			}
 			endDrag( e.clientX - startX, e.clientY - startY );
 		}
 
@@ -1120,7 +1134,11 @@
 			var horizontalRatio = Math.abs( dx ) / ( window.innerWidth * COMMIT_DISTANCE_RATIO );
 			var verticalRatio = Math.abs( dy ) / ( window.innerHeight * COMMIT_DISTANCE_RATIO );
 			var pastThreshold = ( 'up' === direction ) ? verticalRatio >= 1 : horizontalRatio >= 1;
-			var flicked = Math.abs( velocityX ) >= COMMIT_VELOCITY || Math.abs( velocityY ) >= COMMIT_VELOCITY;
+			// A flick has to be moving the way the card has gone: a fast pull back
+			// toward the centre is the player cancelling, not answering.
+			var travelled = 'up' === direction ? -dy : Math.abs( dx );
+			var velocity = 'up' === direction ? -velocityY : 'left' === direction ? -velocityX : velocityX;
+			var flicked = travelled >= MIN_FLICK_DISTANCE && velocity >= COMMIT_VELOCITY;
 
 			if ( direction && ( pastThreshold || flicked ) ) {
 				commit( direction );
