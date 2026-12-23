@@ -1,5 +1,32 @@
+# macOS metadata
+.DS_Store
+
+# Secrets — never commit. Holds API keys (e.g. NANOGPT_API_KEY) used only to
+# configure the local test install.
+.env
+.env.*
+
+# Third-party AI provider plugins dropped in for local testing (e.g. the
+# Nano-GPT provider). Not part of this plugin; never commit.
+/*.zip
+ai-provider-for-nano-gpt/
+
+# Release build output (bin/build-release.sh) — generated, not source.
+/build/
+/dist/
+
+# Local test WordPress install
+#
+# `.wp-local/` holds a throwaway WordPress site used to manually test this
+# plugin (see TESTING.md). The plugin is symlinked into its plugins dir, so
+# nothing in here is source — never commit it.
+/.wp-local/
+
 # Wordpress - ignore core, configuration, examples, uploads and logs.
 # https://github.com/github/gitignore/blob/main/WordPress.gitignore
+#
+# Note: this repo is a *plugin*, not a WordPress root, so most of the rules
+# below never match anything here. Kept as-is from the GitHub template.
 
 # Core
 #
@@ -46,3 +73,7 @@ wp-config.php
 # Note: If you wish to whitelist themes,
 # uncomment the next line
 #/wp-content/themes
+# Composer dependencies
+/vendor/
+/composer.lock
+/.phpunit.result.cache
