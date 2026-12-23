@@ -241,7 +241,10 @@
 		}
 		var remaining = state.deck.length - state.currentIndex;
 		if ( remaining <= PREFETCH_THRESHOLD ) {
-			fetchDeckBatch().then( render );
+			// Only fills state.deck. Re-rendering here would swap out the card the
+			// player may be dragging; the next card picks up the new total anyway.
+			// A failure is retried on the next card, or by advanceAfterReveal().
+			fetchDeckBatch().catch( function () {} );
 		}
 	}
 
