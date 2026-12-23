@@ -27,6 +27,100 @@ class Test_WellActually_Status extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Expected sort order in the actual main admin Posts query.
+	 *
+	 * @return array
+	 */
+	public function verdict_sort_provider() {
+		return array(
+			'swipe ascending'    => array( 'wellactually_swipe', 'ASC', '', array( 'none_new', 'none_old', 'debatable', 'excluded', 'false', 'true' ) ),
+			'swipe descending'   => array( 'wellactually_swipe', 'DESC', '', array( 'true', 'false', 'excluded', 'debatable', 'none_new', 'none_old' ) ),
+			'needs setup asc'    => array( 'wellactually_swipe', 'ASC', 'needs_setup', array( 'none_new', 'none_old' ) ),
+			'needs setup desc'   => array( 'wellactually_swipe', 'DESC', 'needs_setup', array( 'none_new', 'none_old' ) ),
+			'ordinary date sort' => array( 'date', 'DESC', '', array( 'false', 'none_new', 'true', 'debatable', 'none_old', 'excluded' ) ),
+		);
+	}
+
+	/**
+	 * Exercise both real pre_get_posts hooks with the admin main query.
+	 *
+	 * @dataProvider verdict_sort_provider
+	 * @param string   $orderby  Requested sort column.
+	 * @param string   $order    Requested sort direction.
+	 * @param string   $filter   Requested Swipe filter.
+	 * @param string[] $expected Labels in the expected query order.
+	 */
+	public function test_admin_posts_sort_keeps_unconfigured_posts( $orderby, $order, $filter, $expected ) {
+		// Dates deliberately differ from verdict order, including two missing verdicts.
+		$labels = array( 'excluded', 'none_old', 'debatable', 'true', 'none_new', 'false' );
+		$ids    = array();
+		foreach ( $labels as $offset => $verdict ) {
+			$post_id = self::factory()->post->create( array( 'post_date' => gmdate( 'Y-m-d H:i:s', strtotime( '2025-01-01' ) + $offset * DAY_IN_SECONDS ) ) );
+			if ( ! in_array( $verdict, array( 'none_old', 'none_new' ), true ) ) {
+				WellActually_Meta::apply_meta( $post_id, 'Statement', $verdict );
+			}
+			$ids[ $verdict ] = $post_id;
+		}
+		// Duplicate meta rows must not cause duplicate posts or inflate pagination.
+		// When they disagree, sort on the same first value that the column displays.
+		add_post_meta( $ids['false'], WellActually_Meta::VERDICT_KEY, 'false' );
+		add_post_meta( $ids['false'], WellActually_Meta::VERDICT_KEY, 'debatable' );
+		add_post_meta( $ids['true'], WellActually_Meta::VERDICT_KEY, 'false' );
+		$this->assertSame( 'false', get_post_meta( $ids['false'], WellActually_Meta::VERDICT_KEY, true ) );
+		$this->assertSame( 'true', get_post_meta( $ids['true'], WellActually_Meta::VERDICT_KEY, true ) );
+
+		global $wp_the_query, $wp_query;
+		$old_main   = $wp_the_query;
+		$old_query  = $wp_query;
+		$old_screen = get_current_screen();
+		$old_filter = $_GET['wellactually_swipe_filter'] ?? null; // phpcs:ignore WordPress.Security -- Preserve the original value to restore the test environment.
+		set_current_screen( 'edit-post' );
+		try {
+			$_GET['wellactually_swipe_filter'] = $filter;
+			$wp_the_query                      = new WP_Query();
+			$wp_query                          = $wp_the_query;
+			$wp_query->query(
+				array(
+					'post_type'      => 'post',
+					'post_status'    => 'publish',
+					'post__in'       => array_values( $ids ),
+					'orderby'        => $orderby,
+					'order'          => $order,
+					'fields'         => 'ids',
+					'posts_per_page' => 20,
+				)
+			);
+
+			$this->assertTrue( $wp_query->is_main_query() );
+			$this->assertTrue( is_admin() );
+			$expected_ids = array_map(
+				static function ( $label ) use ( $ids ) {
+					return $ids[ $label ];
+				},
+				$expected
+			);
+			$this->assertSame( $expected_ids, $wp_query->posts );
+			$this->assertSame( count( $expected_ids ), $wp_query->found_posts );
+			if ( 'date' === $orderby ) {
+				$this->assertStringNotContainsString( 'wa_v', $wp_query->request );
+			} else {
+				// The optimizer may happen to return the first row when grouping
+				// duplicates; the query itself must select it deterministically.
+				$this->assertStringContainsString( 'MIN(meta_id)', $wp_query->request );
+			}
+		} finally {
+			$wp_the_query = $old_main;
+			$wp_query     = $old_query;
+			set_current_screen( $old_screen ?? 'front' );
+			if ( null === $old_filter ) {
+				unset( $_GET['wellactually_swipe_filter'] );
+			} else {
+				$_GET['wellactually_swipe_filter'] = $old_filter;
+			}
+		}
+	}
+
+	/**
 	 * Views sorting is only valid while a stats provider is available.
 	 */
 	public function test_views_sort_requires_a_stats_provider() {

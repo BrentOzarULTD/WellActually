@@ -103,6 +103,7 @@ class WellActually_Meta {
 		add_action( 'manage_post_posts_custom_column', array( $this, 'render_column' ), 10, 2 );
 		add_filter( 'manage_edit-post_sortable_columns', array( $this, 'sortable_columns' ) );
 		add_action( 'pre_get_posts', array( $this, 'sort_by_verdict' ) );
+		add_filter( 'posts_clauses', array( $this, 'verdict_sort_clauses' ), 10, 2 );
 
 		add_action( 'restrict_manage_posts', array( $this, 'render_filter_dropdown' ) );
 		add_action( 'pre_get_posts', array( $this, 'filter_by_verdict' ) );
@@ -442,8 +443,42 @@ class WellActually_Meta {
 			return;
 		}
 
-		$query->set( 'meta_key', self::VERDICT_KEY );
-		$query->set( 'orderby', 'meta_value' );
+		$query->set( 'wellactually_sort_verdict', true );
+	}
+
+	/**
+	 * Sort by verdict without dropping posts that have none.
+	 *
+	 * @param array    $clauses SQL clauses.
+	 * @param WP_Query $query   Current query.
+	 * @return array
+	 */
+	public function verdict_sort_clauses( $clauses, $query ) {
+		if ( ! $query->get( 'wellactually_sort_verdict' ) ) {
+			return $clauses;
+		}
+		global $wpdb;
+		$order = 'ASC' === strtoupper( (string) $query->get( 'order' ) ) ? 'ASC' : 'DESC';
+
+		// Match get_post_meta( ..., true ): the lowest meta_id wins if duplicate
+		// verdict rows disagree, so the displayed verdict determines the order.
+		$clauses['join']   .= $wpdb->prepare(
+			" LEFT JOIN (
+				SELECT post_id, MIN(meta_id) AS meta_id
+				FROM {$wpdb->postmeta}
+				WHERE meta_key = %s
+				GROUP BY post_id
+			) wa_v_first ON wa_v_first.post_id = {$wpdb->posts}.ID
+			LEFT JOIN {$wpdb->postmeta} wa_v ON wa_v.meta_id = wa_v_first.meta_id",
+			self::VERDICT_KEY
+		);
+		$clauses['orderby'] = "wa_v.meta_value {$order}, {$wpdb->posts}.post_date DESC";
+
+		// A post with two verdict rows must still be listed once.
+		if ( '' === $clauses['groupby'] ) {
+			$clauses['groupby'] = "{$wpdb->posts}.ID";
+		}
+		return $clauses;
 	}
 
 	/**
