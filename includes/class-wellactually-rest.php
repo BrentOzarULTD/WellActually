@@ -340,12 +340,17 @@ class WellActually_Rest {
 			WellActually_Stats::record( $post_id, $answer );
 		}
 
-		// Decode entities before trimming, so a word-trim can never cut an
-		// entity in half — and before handing off to the frontend, which
-		// escapes these itself.
-		$excerpt = wp_strip_all_tags( strip_shortcodes( get_the_excerpt( $post ) ) );
-		$excerpt = WellActually_Meta::plain_text( $excerpt );
-		$excerpt = wp_trim_words( $excerpt, 40, '…' );
+		// Only the reveal overlay shows the excerpt, and building one runs the whole
+		// post through the_content, so skip it when there is no overlay.
+		$excerpt = '';
+		if ( $show_post ) {
+			// Decode entities before trimming, so a word-trim can never cut an
+			// entity in half — and before handing off to the frontend, which
+			// escapes these itself.
+			$excerpt = wp_strip_all_tags( strip_shortcodes( get_the_excerpt( $post ) ) );
+			$excerpt = WellActually_Meta::plain_text( $excerpt );
+			$excerpt = wp_trim_words( $excerpt, 40, '…' );
+		}
 
 		$response = array(
 			'verdict'   => $verdict,
