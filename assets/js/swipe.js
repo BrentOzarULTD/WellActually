@@ -966,6 +966,9 @@
 
 	var COMMIT_DISTANCE_RATIO = 0.35; // Fraction of viewport dimension to auto-commit.
 	var COMMIT_VELOCITY = 0.6; // px/ms flick velocity to auto-commit even under threshold.
+	var MIN_FLICK_DISTANCE = 30; // px of travel before a fast release counts as a flick.
+	var FLICK_PAUSE_MS = 100; // Holding still this long before release is not a flick.
+	var RELEASE_SLOP = 5; // px between the last move and the release that is only noise.
 	var MAX_ROTATION_DEG = 12;
 	var FLY_OFF_MS = 220;
 	var SPRING_BACK_MS = 200;
@@ -1014,7 +1017,7 @@
 			dragging = true;
 			startX = lastX = e.clientX;
 			startY = lastY = e.clientY;
-			lastT = performance.now();
+			lastT = e.timeStamp;
 			velocityX = 0;
 			velocityY = 0;
 
@@ -1034,7 +1037,7 @@
 				return;
 			}
 
-			var now = performance.now();
+			var now = e.timeStamp;
 			var dt = Math.max( 1, now - lastT );
 
 			var dx = e.clientX - startX;
@@ -1098,7 +1101,38 @@
 			if ( e.pointerId !== activePointerId ) {
 				return;
 			}
+			// The last pointermove may be stale: account for a pause, or for movement
+			// that only shows up in the release itself.
+			var idle = e.timeStamp - lastT;
+			var moveX = e.clientX - lastX;
+			var moveY = e.clientY - lastY;
+			if ( idle > FLICK_PAUSE_MS ) {
+				velocityX = velocityY = 0;
+			} else {
+				velocityX = releaseVelocity( moveX, idle, velocityX );
+				velocityY = releaseVelocity( moveY, idle, velocityY );
+			}
 			endDrag( e.clientX - startX, e.clientY - startY );
+		}
+
+		/**
+		 * Reconcile one axis independently so perpendicular release noise does
+		 * not erase an existing flick. A short release movement can continue
+		 * a flick, but must not convert a slow drag into one.
+		 *
+		 * @param {number} movement         Offset since the last pointermove.
+		 * @param {number} idle             Milliseconds since the last pointermove.
+		 * @param {number} previousVelocity Last velocity along this axis.
+		 * @return {number} Release velocity along this axis.
+		 */
+		function releaseVelocity( movement, idle, previousVelocity ) {
+			if ( Math.abs( movement ) <= RELEASE_SLOP ) {
+				return previousVelocity;
+			}
+			if ( Math.abs( movement ) < MIN_FLICK_DISTANCE && Math.sign( movement ) * previousVelocity < COMMIT_VELOCITY ) {
+				return 0;
+			}
+			return movement / Math.max( 1, idle );
 		}
 
 		/**
@@ -1120,7 +1154,11 @@
 			var horizontalRatio = Math.abs( dx ) / ( window.innerWidth * COMMIT_DISTANCE_RATIO );
 			var verticalRatio = Math.abs( dy ) / ( window.innerHeight * COMMIT_DISTANCE_RATIO );
 			var pastThreshold = ( 'up' === direction ) ? verticalRatio >= 1 : horizontalRatio >= 1;
-			var flicked = Math.abs( velocityX ) >= COMMIT_VELOCITY || Math.abs( velocityY ) >= COMMIT_VELOCITY;
+			// A flick has to be moving the way the card has gone: a fast pull back
+			// toward the centre is the player cancelling, not answering.
+			var travelled = 'up' === direction ? -dy : Math.abs( dx );
+			var velocity = 'up' === direction ? -velocityY : 'left' === direction ? -velocityX : velocityX;
+			var flicked = travelled >= MIN_FLICK_DISTANCE && velocity >= COMMIT_VELOCITY;
 
 			if ( direction && ( pastThreshold || flicked ) ) {
 				commit( direction );
