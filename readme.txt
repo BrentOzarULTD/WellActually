@@ -4,7 +4,7 @@ Tags: quiz, engagement, gamification, blog
 Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.2
+Stable tag: 1.8.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -100,6 +100,19 @@ Yes. Under Settings → "Well, Actually..." → Analytics and advertising, enter
 4. The Reports scoreboard shows total swipes and right and wrong percentages for every card in the deck.
 
 == Changelog ==
+
+= 1.8.3 =
+* Fix: readers who kept playing could hit the swipe rate limit even when taking their time between answers. Fixed one-minute windows now renew the allowance during continuous play.
+* Fix: pulling a card back to cancel a swipe, holding it still before release, or a slightly shaky click could submit an unintended answer. Flicks now require sufficient movement in the direction of the answer.
+* Fix: loading more cards in the background no longer replaces the card a reader is dragging. Failed background requests are handled without interrupting play.
+* Fix: a swipe page left open overnight could stop accepting answers until it was reloaded. Public card and answer requests no longer depend on an unexpired page nonce. Logged-in progress sync still uses authentication.
+* Fix: literal backslashes in saved swipe statements, AI drafts, and drafting error messages are preserved, including Windows paths and domain-qualified account names.
+* Fix: an AI drafting run could remain stuck after a worker was interrupted. Subsequent processing requests now return abandoned claims to the queue once their existing timeout has passed.
+* Fix: truncating long posts for AI drafting no longer splits UTF-8 characters at the 3,000-byte limit.
+* Fix: sorting the WordPress Posts list by the Swipe column keeps posts that have no verdict, including those under "Needs to be set up". Duplicate verdict metadata no longer makes the sort ambiguous.
+* Performance: load post metadata for the whole deck batch in one bulk read.
+* Performance: build post excerpts only when the reveal overlay needs them, avoiding unnecessary content processing for correct true/false answers.
+* Tested with WordPress 7.2.
 
 = 1.8.2 =
 * Add optional Google tag, Meta Pixel, and LinkedIn Insight Tag settings for measuring swipe-page visits.
