@@ -70,6 +70,59 @@ class Test_WellActually_Drafting extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Processing retries recover abandoned claims without another enqueue or
+	 * deleting the queued work. An empty batch avoids calling an AI provider.
+	 */
+	public function test_process_releases_stale_claims() {
+		global $wpdb;
+		$table   = WellActually_AI_Queue::table_name();
+		$post_id = self::factory()->post->create();
+		$batch_a = WellActually_AI_Queue::new_batch_id();
+		$batch_b = WellActually_AI_Queue::new_batch_id();
+		WellActually_AI_Queue::admit( array( $post_id ), $batch_a );
+		$claim = WellActually_AI_Queue::claim( $batch_a, 1 );
+		$this->assertIsArray( $claim );
+
+		// Make the batch old enough that an accidental collect_abandoned()
+		// would delete its work after the stale claim is released.
+		$wpdb->update(
+			$table,
+			array(
+				'claimed_at' => time() - 10,
+				'created_at' => time() - WellActually_AI::BATCH_TIMEOUT - 1,
+			),
+			array( 'post_id' => $post_id ),
+			array( '%d', '%d' ),
+			array( '%d' )
+		);
+
+		$limit = static function () {
+			return 1;
+		};
+		add_filter( 'wellactually_ai_concurrency', $limit );
+		try {
+			$request = new WP_REST_Request( 'POST', '/wellactually/v1/ai/process' );
+			$request->set_param( 'batch', $batch_b );
+			$response = WellActually_AI::instance()->handle_process( $request );
+			$this->assertSame( 429, $response->get_status() );
+			$this->assertSame( $claim['token'], $wpdb->get_var( $wpdb->prepare( 'SELECT claim_token FROM %i WHERE post_id = %d', $table, $post_id ) ) );
+			$this->assertSame( 1, WellActually_AI_Queue::batch_counts( $batch_a )['processing'] );
+
+			$wpdb->update( $table, array( 'claimed_at' => time() - 301 ), array( 'post_id' => $post_id ), array( '%d' ), array( '%d' ) );
+			$response = WellActually_AI::instance()->handle_process( $request );
+			$this->assertSame( 200, $response->get_status() );
+			$this->assertNull( $response->get_data()['processed'] );
+			$counts = WellActually_AI_Queue::batch_counts( $batch_a );
+			$this->assertSame( 1, $counts['queued'] );
+			$this->assertSame( 0, $counts['processing'] );
+			$row = $wpdb->get_row( $wpdb->prepare( 'SELECT claim_token FROM %i WHERE post_id = %d', $table, $post_id ) );
+			$this->assertSame( '', $row->claim_token );
+		} finally {
+			remove_filter( 'wellactually_ai_concurrency', $limit );
+		}
+	}
+
+	/**
 	 * A provider saying "slow down" must be told apart from a problem with
 	 * the post, because the two are handled in opposite ways: one stops the
 	 * whole run, the other is recorded against that post and moves on.
