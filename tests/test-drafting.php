@@ -39,6 +39,42 @@ class Test_WellActually_Drafting extends WP_UnitTestCase {
 	}
 
 	/**
+	 * UTF-8 boundaries at the byte limit, including the longest backtrack.
+	 *
+	 * @return array
+	 */
+	public function prompt_content_boundary_provider() {
+		return array(
+			'inside curly quote'  => array( str_repeat( 'a', 2999 ) . '’ onward', str_repeat( 'a', 2999 ) ),
+			'complete quote'      => array( str_repeat( 'a', 2997 ) . '’ onward', str_repeat( 'a', 2997 ) . '’' ),
+			'inside four bytes'   => array( str_repeat( 'a', 2997 ) . '😀 onward', str_repeat( 'a', 2997 ) ),
+			'short UTF-8 content' => array( 'It’s short.', 'It’s short.' ),
+		);
+	}
+
+	/**
+	 * Capping a prompt keeps it valid UTF-8 and within 3,000 bytes.
+	 *
+	 * @dataProvider prompt_content_boundary_provider
+	 * @param string $content  Original post content.
+	 * @param string $expected Expected exact truncated content.
+	 */
+	public function test_prompt_content_preserves_utf8_boundary( $content, $expected ) {
+		$post_id = self::factory()->post->create(
+			array(
+				'post_content' => $content,
+				'post_excerpt' => '',
+			)
+		);
+		$method  = $this->private_method( 'WellActually_AI', 'prompt_content' );
+		$result  = $method->invoke( null, get_post( $post_id ) );
+
+		$this->assertLessThanOrEqual( 3000, strlen( $result ) );
+		$this->assertNotFalse( json_encode( $result ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Raw encoding must succeed without repairing invalid UTF-8.
+		$this->assertSame( $expected, $result );
+	}
+
+	/**
 	 * A provider's technical statement must survive storage without losing slashes.
 	 */
 	public function test_store_result_preserves_backslashes() {
