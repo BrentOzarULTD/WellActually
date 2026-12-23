@@ -1127,7 +1127,13 @@ class WellActually_AI {
 		$content = trim( preg_replace( '/\n{3,}/', "\n\n", $content ) );
 
 		if ( strlen( $content ) > self::MAX_CONTENT_CHARS ) {
-			$content = substr( $content, 0, self::MAX_CONTENT_CHARS );
+			// Back up to a character boundary: half a character makes the whole request
+			// impossible to JSON-encode. Not mb_strcut(), which needs mbstring.
+			$cut = self::MAX_CONTENT_CHARS;
+			while ( $cut > self::MAX_CONTENT_CHARS - 3 && 0x80 === ( ord( $content[ $cut ] ) & 0xC0 ) ) {
+				--$cut;
+			}
+			$content = substr( $content, 0, $cut );
 		}
 
 		return $content;
