@@ -311,6 +311,9 @@ class WellActually_AI {
 			return new WP_Error( 'wellactually_missing_batch', __( 'A batch id is required.', 'well-actually' ), array( 'status' => 400 ) );
 		}
 
+		// Abandoned claims count against the ceiling, and only a new enqueue used to
+		// release them, so a run resumed too soon after a crash waited forever.
+		WellActually_AI_Queue::release_stale( self::CLAIM_TIMEOUT );
 		$claim = WellActually_AI_Queue::claim( $batch_id, WellActually_Settings::ai_concurrency() );
 
 		// Ceiling reached (other tabs, other users, retries), or the claim
