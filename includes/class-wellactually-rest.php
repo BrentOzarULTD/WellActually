@@ -111,17 +111,24 @@ class WellActually_Rest {
 		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
 		$key = 'wellactually_rl_' . $bucket . '_' . md5( $ip );
 
-		$count = get_transient( $key );
-		if ( false === $count ) {
-			set_transient( $key, 1, $window );
-			return true;
+		$now   = time();
+		$state = get_transient( $key );
+
+		// A fixed window: the expiry is set by the first call and never pushed back
+		// by later ones, or a steady player would never get a fresh allowance.
+		if ( ! is_array( $state ) || ! isset( $state['count'], $state['until'] ) || (int) $state['until'] <= $now ) {
+			$state = array(
+				'count' => 0,
+				'until' => $now + $window,
+			);
 		}
 
-		if ( (int) $count >= $max_calls ) {
+		if ( (int) $state['count'] >= $max_calls ) {
 			return false;
 		}
 
-		set_transient( $key, (int) $count + 1, $window );
+		$state['count'] = (int) $state['count'] + 1;
+		set_transient( $key, $state, max( 1, (int) $state['until'] - $now ) );
 		return true;
 	}
 

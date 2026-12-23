@@ -42,6 +42,59 @@ class Test_WellActually_Rest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Accepted and refused calls must preserve the original window deadline.
+	 */
+	public function test_rate_limit_preserves_window() {
+		$ip    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
+		$key   = 'wellactually_rl_test_swipe_' . md5( $ip );
+		$until = time() + 30;
+		set_transient(
+			$key,
+			array(
+				'count' => 59,
+				'until' => $until,
+			),
+			30
+		);
+
+		$this->assertTrue( WellActually_Rest::check_rate_limit( 'test_swipe', 60, 60 ) );
+		$state = array(
+			'count' => 60,
+			'until' => $until,
+		);
+		$this->assertSame( $state, get_transient( $key ) );
+		$this->assertFalse( WellActually_Rest::check_rate_limit( 'test_swipe', 60, 60 ) );
+		$this->assertSame( $state, get_transient( $key ) );
+		$this->assertTrue( WellActually_Rest::check_rate_limit( 'test_progress', 60, 60 ) );
+	}
+
+	/**
+	 * Expired windows and legacy integer transients both start a fresh count.
+	 */
+	public function test_rate_limit_resets_expired_and_legacy_state() {
+		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
+		$key = 'wellactually_rl_test_swipe_' . md5( $ip );
+
+		$old_states = array(
+			array(
+				'count' => 60,
+				'until' => time() - 1,
+			),
+			5,
+		);
+		foreach ( $old_states as $old_state ) {
+			set_transient( $key, $old_state, 60 );
+			$before = time();
+			$this->assertTrue( WellActually_Rest::check_rate_limit( 'test_swipe', 60, 60 ) );
+			$state = get_transient( $key );
+			$this->assertIsArray( $state );
+			$this->assertSame( 1, $state['count'] );
+			$this->assertGreaterThanOrEqual( $before + 60, $state['until'] );
+			$this->assertLessThanOrEqual( time() + 60, $state['until'] );
+		}
+	}
+
+	/**
 	 * Create a post that's eligible for the deck.
 	 *
 	 * @param string $verdict   Verdict to store.
