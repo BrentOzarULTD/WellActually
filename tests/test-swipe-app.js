@@ -24,9 +24,10 @@ function createCard() {
 	};
 }
 
-async function startGame() {
+async function startGame(config = {}) {
 	let card = null;
 	let deckRequests = 0;
+	const requests = [];
 	let resolvePrefetch;
 	let rejectPrefetch;
 	const prefetch = new Promise((resolve, reject) => {
@@ -49,6 +50,7 @@ async function startGame() {
 		createElement() { return { textContent: '', get innerHTML() { return this.textContent; } }; },
 	};
 	const window = {
+		wellactuallySwipe: config,
 		innerWidth: 400,
 		innerHeight: 400,
 		matchMedia: () => ({ matches: true }),
@@ -58,7 +60,14 @@ async function startGame() {
 		window,
 		document,
 		setTimeout: callback => callback(),
-		fetch(url) {
+		fetch(url, opts) {
+			requests.push({ url, opts });
+			if (opts.headers['X-WP-Nonce'] === 'expired') {
+				return Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({ message: 'Invalid nonce' }) });
+			}
+			if (url === '/progress') {
+				return Promise.resolve(response({ seen: [], wrong: [], answered_count: 0, correct_count: 0 }));
+			}
 			if (url.startsWith('/deck')) {
 				deckRequests++;
 				if (deckRequests === 1) {
@@ -85,6 +94,7 @@ async function startGame() {
 	assert.ok(window.wellactuallyState.pendingFetch);
 
 	return {
+		requests,
 		state: window.wellactuallyState,
 		getCard: () => card,
 		getDeckRequests: () => deckRequests,
@@ -149,4 +159,48 @@ test('failed pending prefetch reaches the error screen when the deck runs out', 
 	await flush();
 	assert.equal(game.state.phase, 'error');
 	assert.equal(game.getCard(), null);
+});
+
+test('public deck and swipe requests work with an expired page nonce', async () => {
+	const game = await startGame({ nonce: 'expired' });
+	assert.equal(game.state.progress.answered_count, 1);
+	for (const { url, opts } of game.requests) {
+		assert.equal(Object.hasOwn(opts.headers, 'X-WP-Nonce'), false, url);
+		assert.equal(opts.credentials, 'same-origin', url);
+	}
+	const swipe = game.requests.find(request => request.url === '/swipe');
+	assert.equal(swipe.opts.headers['Content-Type'], 'application/json');
+	game.resolvePrefetch();
+	await flush();
+});
+
+test('logged-in progress requests still use the nonce', async () => {
+	const game = await startGame({ nonce: 'valid', isLoggedIn: '1' });
+	const progress = game.requests.filter(request => request.url === '/progress');
+	assert.ok(progress.some(({ opts }) => !opts.method || opts.method === 'GET'));
+	assert.ok(progress.some(({ opts }) => opts.method === 'PUT'));
+	for (const { url, opts } of game.requests) {
+		assert.equal(opts.credentials, 'same-origin', url);
+		if (url === '/progress') {
+			assert.equal(opts.headers['X-WP-Nonce'], 'valid');
+		} else {
+			assert.equal(Object.hasOwn(opts.headers, 'X-WP-Nonce'), false, url);
+		}
+		if (opts.body) {
+			assert.equal(opts.headers['Content-Type'], 'application/json');
+		}
+	}
+	game.resolvePrefetch();
+	await flush();
+});
+
+test('logged-in players can still swipe when progress sync rejects an expired nonce', async () => {
+	const game = await startGame({ nonce: 'expired', isLoggedIn: '1' });
+	assert.equal(game.state.progress.answered_count, 1);
+	const progress = game.requests.filter(request => request.url === '/progress');
+	assert.ok(progress.some(({ opts }) => !opts.method || opts.method === 'GET'));
+	assert.ok(progress.some(({ opts }) => opts.method === 'PUT'));
+	assert.ok(progress.every(({ opts }) => opts.headers['X-WP-Nonce'] === 'expired'));
+	game.resolvePrefetch();
+	await flush();
 });
