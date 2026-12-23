@@ -224,7 +224,8 @@ class WellActually_Meta {
 		$has_deck_verdict = in_array( $verdict, self::deck_verdicts(), true );
 
 		if ( $has_statement && $has_deck_verdict ) {
-			update_post_meta( $post_id, self::STATEMENT_KEY, $statement );
+			// update_post_meta() unslashes its value.
+			update_post_meta( $post_id, self::STATEMENT_KEY, wp_slash( $statement ) );
 			update_post_meta( $post_id, self::VERDICT_KEY, $verdict );
 			self::recompute_status( $post_id, array( 'verdict' => $verdict ) );
 			return 'configured';
