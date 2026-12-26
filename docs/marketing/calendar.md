@@ -7,8 +7,8 @@ The weekly task does the first unchecked item whose date has arrived, then check
 - [ ] 2026-12-28: Create `metrics.csv` with the baseline row. Set GitHub topics (`wordpress-plugin`, `wordpress`, `quiz`, `gamification`, `blogging`, `engagement`) and the repo homepage to the wordpress.org listing.
 - [ ] 2026-12-28: Listing rewrite PR against `readme.txt`: add the fifth tag `trivia`, open the description with the pain, add the FAQ entry "How is this different from a quiz plugin?".
 - [ ] 2026-12-28: Banner art at 772x250 and 1544x500, and a short GIF of the phone game for `README.md`. Put the files in `docs/images/` and say in the PR where they go in the wordpress.org assets folder.
-- [ ] 2027-01-04: **Brent** turns on a public demo deck on brentozar.com. Record the URL here: ______
-- [ ] 2027-01-04: File three GitHub issues: opt-in "Powered by" link (off by default), share-my-score button, admin review prompt after 100 swipes.
+- [ ] 2027-01-04: Demo is https://www.brentozar.com/actually/. Draw a 1200x630 share image for it in `docs/images/`. **Brent** sets it under Settings → "Well, Actually..." → Social sharing.
+- [ ] 2027-01-04: File three GitHub issues: opt-in "Powered by" link (off by default; the demo has no link to the plugin today, so this one comes first), share-my-score button, admin review prompt after 100 swipes.
 - [ ] 2027-01-04: Launch kit in `docs/marketing/drafts/launch/`: announcement post, newsletter blurb, press pitch, Show HN text, three social posts.
 
 ## Phase 1: launch

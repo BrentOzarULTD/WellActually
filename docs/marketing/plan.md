@@ -14,7 +14,7 @@ Measured on 2026-12-26:
 | Listing banner | Missing. Icons and four screenshots exist |
 | Listing tags | 4 of the 5 allowed: quiz, engagement, gamification, blog |
 | GitHub repo | 0 stars, no topics, no homepage link |
-| Public demo | None found. `brentozar.com/swipe` returns 404 |
+| Public demo | Live at https://www.brentozar.com/actually/. Its share preview uses the generic site icon, and the page has no link to the plugin |
 | Announcement | None found on the web |
 
 Five months on the directory with nobody finding it says the listing alone will not do the work.
@@ -103,7 +103,7 @@ Nothing gets promoted until a visitor who clicks through sees a demo and a listi
 |---|---|---|
 | Dec 28 | Baseline metrics logged. GitHub topics and homepage link set. Listing rewrite as a PR: fifth tag (`trivia`), pain-first opening, FAQ entry "How is this different from a quiz plugin?" | Claude; Brent merges |
 | Dec 28 | Banner art (772x250 and 1544x500) and a 10-second GIF of the phone game for the README and listing | Claude; Brent merges |
-| Jan 4 | **Public demo deck on brentozar.com.** The whole plan depends on this. Every pitch links to it | Brent turns it on |
+| Jan 4 | **Make the demo sell.** The deck at https://www.brentozar.com/actually/ is what every pitch links to. Give it a purpose-made share image (1200x630) and a way for a blogger who plays it to find the plugin | Claude draws the image; Brent sets it under Settings → Social sharing |
 | Jan 4 | File product issues: opt-in "Powered by" link on the swipe page (off by default, per directory rules), a share-my-score button, a review prompt in admin after 100 swipes | Claude |
 | Jan 4 | Launch kit drafted: announcement post, newsletter blurb, press pitch, Show HN text, three social posts | Claude |
 
@@ -169,7 +169,7 @@ The tasks only run while the Claude app is open and the Mac is awake.
 ## Decisions made here that can be changed
 
 - The plan lives in the public repo. It names press targets, which they could read. Move it to a private repo if that matters.
-- The demo goes on brentozar.com, not a separate demo site, because the real archive and real numbers are the story.
+- The demo is the existing deck at https://www.brentozar.com/actually/, not a separate demo site, because the real archive and real numbers are the story.
 - Launch day is Tuesday, January 12, after the holidays.
 - No Product Hunt. Its audience is not bloggers, and a launch there takes a day of replies.
 - No chasing "wordpress quiz plugin" in search. Wrong intent and strong incumbents.

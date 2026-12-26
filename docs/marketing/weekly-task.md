@@ -18,7 +18,7 @@ Work in a fresh branch off the latest `origin/dev`, named `marketing/YYYY-MM-DD`
 
 **3. Never publish under Brent's name.** Do not post to social networks, forums, Reddit, Hacker News, or wordpress.org, do not send email, and do not publish blog posts. Prepare the draft and stop. Setting GitHub topics, filing GitHub issues on this repo, and opening pull requests are allowed.
 
-**4. Writing rules for drafts.** Plain, direct, first person as Brent. Lead with the reader's problem, not the plugin. Link the live demo before the download. No invented numbers: use only figures from `metrics.csv`, the plan, or data Brent supplied. If a number is missing, leave a visible `[NEED: ...]` marker and list it in the PR.
+**4. Writing rules for drafts.** Plain, direct, first person as Brent. Lead with the reader's problem, not the plugin. Link the live demo (https://www.brentozar.com/actually/) before the download. No invented numbers: use only figures from `metrics.csv`, the plan, or data Brent supplied. If a number is missing, leave a visible `[NEED: ...]` marker and list it in the PR.
 
 **5. Ship it.** One pull request against `dev`, titled `Marketing: <calendar item>`. The body holds this week's numbers against last week's, what was drafted, and anything waiting on Brent. Docs-only changes do not need the test suite.
 
